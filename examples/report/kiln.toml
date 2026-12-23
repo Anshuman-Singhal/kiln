@@ -1,0 +1,36 @@
+# A small data pipeline: raw CSV -> cleaned CSV -> stats -> report -> bundle.
+# Plus one independent target (banner) to show parallel scheduling.
+
+[[target]]
+name = "clean"
+cmd = ["python3", "scripts/clean.py", "{input}", "{output}"]
+inputs = ["data/raw.csv", "scripts/clean.py"]
+outputs = ["build/cleaned.csv"]
+
+[[target]]
+name = "stats"
+cmd = ["python3", "scripts/stats.py", "{input}", "{output}"]
+inputs = ["build/cleaned.csv", "scripts/stats.py"]
+outputs = ["build/stats.json"]
+deps = ["clean"]
+
+[[target]]
+name = "report"
+cmd = ["python3", "scripts/render.py", "{inputs}", "{output}"]
+inputs = ["build/cleaned.csv", "build/stats.json", "scripts/render.py"]
+outputs = ["build/report.md"]
+deps = ["clean", "stats"]
+
+[[target]]
+name = "bundle"
+cmd = ["python3", "scripts/bundle.py", "{inputs}", "{output}"]
+inputs = ["build/report.md", "build/banner.txt", "scripts/bundle.py"]
+outputs = ["build/bundle.txt"]
+deps = ["report", "banner"]
+
+[[target]]
+name = "banner"
+cmd = ["python3", "scripts/banner.py", "{output}"]
+inputs = ["scripts/banner.py"]
+outputs = ["build/banner.txt"]
+env = ["REPORT_TITLE"]
