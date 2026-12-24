@@ -104,21 +104,44 @@ class Engine:
                 raw = tomllib.load(fh)
             except tomllib.TOMLDecodeError as exc:
                 raise KilnError(f"{CONFIG_FILE} is not valid TOML: {exc}") from exc
-        for entry in raw.get("target", []):
+        entries = raw.get("target", [])
+        if not isinstance(entries, list):
+            raise KilnError("[[target]] must be a list of tables")
+        known = {"name", "cmd", "inputs", "outputs", "deps", "env"}
+        for entry in entries:
+            if not isinstance(entry, dict):
+                raise KilnError(f"every [[target]] must be a table: {entry!r}")
+            # A typo like `input = [...]` would otherwise be ignored and
+            # the target would never rebuild when its inputs change.
+            unknown = sorted(set(entry) - known)
+            if unknown:
+                raise KilnError(
+                    f"target {entry.get('name')!r} has unknown key(s) "
+                    f"{', '.join(unknown)}; known keys are {', '.join(sorted(known))}"
+                )
             name = entry.get("name")
             cmd = entry.get("cmd")
-            if not name or not isinstance(cmd, list) or not cmd:
-                raise KilnError(f"every [[target]] needs a name and a non-empty cmd list: {entry!r}")
+            if not isinstance(name, str) or not name:
+                raise KilnError(f"every [[target]] needs a name: {entry!r}")
+            if (
+                not isinstance(cmd, list)
+                or not cmd
+                or not all(isinstance(part, str) for part in cmd)
+            ):
+                raise KilnError(
+                    f"target {name!r} needs a non-empty cmd list of strings"
+                )
             if name in self.targets:
                 raise KilnError(f"duplicate target name: {name}")
-            self.targets[name] = Target(
-                name=name,
-                cmd=[str(part) for part in cmd],
-                inputs=list(entry.get("inputs", [])),
-                outputs=list(entry.get("outputs", [])),
-                deps=list(entry.get("deps", [])),
-                env=list(entry.get("env", [])),
-            )
+            fields = {}
+            for key in ("inputs", "outputs", "deps", "env"):
+                value = entry.get(key, [])
+                if not isinstance(value, list) or not all(
+                    isinstance(item, str) for item in value
+                ):
+                    raise KilnError(f"target {name!r}: {key} must be a list of strings")
+                fields[key] = list(value)
+            self.targets[name] = Target(name=name, cmd=list(cmd), **fields)
         if not self.targets:
             raise KilnError(f"{CONFIG_FILE} declares no [[target]] entries")
 

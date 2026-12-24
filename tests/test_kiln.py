@@ -183,6 +183,32 @@ outputs = ["build/b.txt"]
             self.engine(config)
         self.assertIn("does not declare it in deps", str(ctx.exception))
 
+    def test_unknown_config_key_is_an_error(self):
+        # `input` instead of `inputs` used to be ignored, so the target
+        # built once and never noticed its input changing.
+        config = """
+[[target]]
+name = "a"
+cmd = ["true"]
+input = ["src.txt"]
+outputs = ["build/a.txt"]
+"""
+        with self.assertRaises(KilnError) as ctx:
+            self.engine(config)
+        self.assertIn("unknown key(s) input", str(ctx.exception))
+
+    def test_string_instead_of_list_is_an_error(self):
+        config = """
+[[target]]
+name = "a"
+cmd = ["true"]
+inputs = "src.txt"
+outputs = ["build/a.txt"]
+"""
+        with self.assertRaises(KilnError) as ctx:
+            self.engine(config)
+        self.assertIn("inputs must be a list of strings", str(ctx.exception))
+
     def test_env_var_change_rebuilds(self):
         config = """
 [[target]]
