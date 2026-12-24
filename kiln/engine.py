@@ -332,9 +332,21 @@ class Engine:
         for out in target.outputs:
             (self.root / out).parent.mkdir(parents=True, exist_ok=True)
         argv = self._expand_cmd(target, inputs)
-        proc = subprocess.run(
-            argv, cwd=self.root, capture_output=True, text=True, env=os.environ.copy()
-        )
+        try:
+            proc = subprocess.run(
+                argv, cwd=self.root, capture_output=True, text=True,
+                env=os.environ.copy(),
+            )
+        except OSError as exc:
+            # A missing or non-executable command is a failed target, not
+            # a crash that takes the whole build (and its report) down.
+            for out in target.outputs:
+                (self.root / out).unlink(missing_ok=True)
+            self.state.pop(target.name, None)
+            return TargetResult(
+                target.name, "failed",
+                stderr=f"could not run {argv[0]!r}: {exc.strerror or exc}",
+            )
         if proc.returncode != 0:
             # Never cache a failure, and never leave half-written outputs
             # behind for a later run to mistake for real artifacts.

@@ -128,6 +128,27 @@ outputs = ["build/down.txt"]
         self.assertEqual(report.names("blocked"), ["down"])
         self.assertNotIn("bad", Engine(self.root).state)
 
+    def test_missing_executable_fails_target_not_build(self):
+        config = """
+[[target]]
+name = "bad"
+cmd = ["definitely-not-a-real-binary-xyz"]
+outputs = ["build/bad.txt"]
+
+[[target]]
+name = "down"
+cmd = ["python3", "-c", "pass"]
+deps = ["bad"]
+outputs = ["build/down.txt"]
+"""
+        engine = self.engine(config)
+        report = engine.build()
+        self.assertFalse(report.ok)
+        self.assertEqual(report.names("failed"), ["bad"])
+        self.assertEqual(report.names("blocked"), ["down"])
+        self.assertIn("could not run", report.results["bad"].stderr)
+        self.assertNotIn("bad", Engine(self.root).state)
+
     def test_cycle_is_reported_with_path(self):
         config = """
 [[target]]
