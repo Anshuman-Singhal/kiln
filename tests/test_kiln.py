@@ -258,6 +258,15 @@ outputs = ["build/all.txt"]
         self.assertEqual(report.results["a"].status, "would-build")
         self.assertEqual(report.results["b"].status, "may-build")
 
+    def test_malformed_state_costs_a_rebuild_not_a_crash(self):
+        engine = self.engine()
+        engine.build()
+        state = self.root / ".kiln" / "state.json"
+        for bad in ('{"a": {"fingerprint": "x"}}', '["a"]', '{"a": 3}'):
+            state.write_text(bad)
+            report = Engine(self.root).build()
+            self.assertEqual(report.names("built"), ["a", "b"])
+
     def test_clean_removes_outputs_and_state(self):
         engine = self.engine()
         engine.build()

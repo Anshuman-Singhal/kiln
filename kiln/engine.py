@@ -241,10 +241,23 @@ class Engine:
         if not path.exists():
             return {}
         try:
-            return json.loads(path.read_text())
+            state = json.loads(path.read_text())
         except (json.JSONDecodeError, OSError):
             # A corrupt state file should cost one full rebuild, not a crash.
             return {}
+        # Valid JSON with the wrong shape (hand-edited, or written by an
+        # older kiln) is just as corrupt: drop entries dirty_reasons
+        # could not read instead of crashing on a missing key.
+        if not isinstance(state, dict):
+            return {}
+        return {
+            name: saved
+            for name, saved in state.items()
+            if isinstance(saved, dict)
+            and isinstance(saved.get("components"), dict)
+            and isinstance(saved.get("output_hashes"), dict)
+            and {"cmd", "env", "inputs", "dep_outputs"} <= set(saved["components"])
+        }
 
     def _save_state(self) -> None:
         path = self._state_path()
