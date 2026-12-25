@@ -136,7 +136,7 @@ tools) is deterministic across machines and filesystems.
 
 ## What the tests prove, and what they do not
 
-The 14 tests build real projects in temp directories and assert on
+The 21 tests build real projects in temp directories and assert on
 report statuses and file contents: cold build then no-op, touch
 without content change stays clean, comment-only edit rebuilds one
 target (early cutoff), real change propagates, tampered and missing

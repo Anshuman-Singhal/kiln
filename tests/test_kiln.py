@@ -330,6 +330,15 @@ outputs = ["build/all.txt"]
             state.write_text(bad)
             report = Engine(self.root).build()
             self.assertEqual(report.names("built"), ["a", "b"])
+        # Right keys, wrong types: env and inputs as lists used to
+        # crash dirty_reasons with AttributeError / TypeError.
+        state.write_text(
+            '{"a": {"components": {"cmd": [], "env": ["MODE"],'
+            ' "inputs": ["src.txt"], "dep_outputs": {}},'
+            ' "output_hashes": {}}}'
+        )
+        report = Engine(self.root).build()
+        self.assertEqual(report.names("built"), ["a", "b"])
 
     def test_clean_removes_outputs_and_state(self):
         engine = self.engine()

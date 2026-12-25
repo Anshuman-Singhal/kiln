@@ -82,7 +82,7 @@ target builds only it and its transitive dependencies.
 python3 -m unittest discover -s tests -v
 ```
 
-14 tests covering no-op rebuilds, touch-without-change, early cutoff,
+21 tests covering no-op rebuilds, touch-without-change, early cutoff,
 change propagation, tamper detection, failure non-caching, cycle paths,
 env tracking, glob inputs, subset builds, and dry-run semantics.
 

@@ -292,11 +292,42 @@ class Engine:
         return {
             name: saved
             for name, saved in state.items()
-            if isinstance(saved, dict)
-            and isinstance(saved.get("components"), dict)
-            and isinstance(saved.get("output_hashes"), dict)
-            and {"cmd", "env", "inputs", "dep_outputs"} <= set(saved["components"])
+            if self._state_entry_is_usable(saved)
         }
+
+    @staticmethod
+    def _state_entry_is_usable(saved) -> bool:
+        # dirty_reasons indexes into every component, so an entry with
+        # the right keys but wrong types (env as a list, inputs as a
+        # list) crashes there. Check the shapes components() writes.
+        if not isinstance(saved, dict):
+            return False
+        comps = saved.get("components")
+        hashes = saved.get("output_hashes")
+        if not isinstance(comps, dict) or not isinstance(hashes, dict):
+            return False
+        if not {"cmd", "env", "inputs", "dep_outputs"} <= set(comps):
+            return False
+
+        def str_map(value, allow_none=False):
+            return isinstance(value, dict) and all(
+                isinstance(k, str)
+                and (isinstance(v, str) or (allow_none and v is None))
+                for k, v in value.items()
+            )
+
+        return (
+            isinstance(comps["cmd"], list)
+            and all(isinstance(part, str) for part in comps["cmd"])
+            and str_map(comps["env"], allow_none=True)
+            and str_map(comps["inputs"])
+            and isinstance(comps["dep_outputs"], dict)
+            and all(
+                isinstance(dep, str) and str_map(outputs, allow_none=True)
+                for dep, outputs in comps["dep_outputs"].items()
+            )
+            and str_map(hashes)
+        )
 
     def _save_state(self) -> None:
         path = self._state_path()
