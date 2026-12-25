@@ -209,6 +209,43 @@ outputs = ["build/a.txt"]
             self.engine(config)
         self.assertIn("inputs must be a list of strings", str(ctx.exception))
 
+    def test_paths_escaping_the_project_are_an_error(self):
+        # clean() deletes declared outputs, so "../outside.txt" used to
+        # delete a file outside the project. Absolute paths had the
+        # same problem.
+        for outputs in ('["../outside.txt"]', '["/tmp/outside.txt"]',
+                        '["build/../../outside.txt"]'):
+            config = f"""
+[[target]]
+name = "a"
+cmd = ["true"]
+outputs = {outputs}
+"""
+            with self.assertRaises(KilnError):
+                self.engine(config)
+        config = """
+[[target]]
+name = "a"
+cmd = ["true"]
+inputs = ["../src.txt"]
+outputs = ["build/a.txt"]
+"""
+        with self.assertRaises(KilnError) as ctx:
+            self.engine(config)
+        self.assertIn("escapes the project root", str(ctx.exception))
+
+    def test_reading_own_output_is_an_error(self):
+        config = """
+[[target]]
+name = "a"
+cmd = ["true"]
+inputs = ["build/a.txt"]
+outputs = ["build/a.txt"]
+"""
+        with self.assertRaises(KilnError) as ctx:
+            self.engine(config)
+        self.assertIn("reads its own output", str(ctx.exception))
+
     def test_env_var_change_rebuilds(self):
         config = """
 [[target]]

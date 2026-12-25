@@ -141,9 +141,41 @@ class Engine:
                 ):
                     raise KilnError(f"target {name!r}: {key} must be a list of strings")
                 fields[key] = list(value)
+            for key in ("inputs", "outputs"):
+                for value in fields[key]:
+                    self._check_project_path(name, key, value)
             self.targets[name] = Target(name=name, cmd=list(cmd), **fields)
         if not self.targets:
             raise KilnError(f"{CONFIG_FILE} declares no [[target]] entries")
+
+    @staticmethod
+    def _check_project_path(name: str, key: str, value: str) -> None:
+        # Inputs and outputs are documented as relative to the project
+        # root. An absolute path or one that climbs out with ".." would
+        # let build overwrite, and clean delete, files outside the
+        # project, so reject both at config load instead of trusting
+        # every later path join to stay inside.
+        if not value or Path(value).is_absolute():
+            raise KilnError(
+                f"target {name!r}: {key} path {value!r} must be relative "
+                "to the project root"
+            )
+        depth = 0
+        for part in Path(value).parts:
+            if part == "..":
+                depth -= 1
+                if depth < 0:
+                    raise KilnError(
+                        f"target {name!r}: {key} path {value!r} escapes "
+                        "the project root"
+                    )
+            elif part != ".":
+                depth += 1
+        if depth == 0:
+            raise KilnError(
+                f"target {name!r}: {key} path {value!r} must name a file "
+                "inside the project root"
+            )
 
     def _validate_graph(self) -> None:
         # Every dep must exist, every output must have exactly one producer,
@@ -163,6 +195,13 @@ class Engine:
         for target in self.targets.values():
             for inp in target.inputs:
                 owner = producer.get(inp)
+                if owner == target.name:
+                    # The fingerprint would hash the output as an input,
+                    # so the target could never be clean, and a failed
+                    # run would delete its own input.
+                    raise KilnError(
+                        f"target {target.name!r} reads its own output {inp!r}"
+                    )
                 if owner and owner != target.name and owner not in target.deps:
                     raise KilnError(
                         f"target {target.name!r} reads {inp!r}, which is produced by "
