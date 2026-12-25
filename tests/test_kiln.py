@@ -149,6 +149,33 @@ outputs = ["build/down.txt"]
         self.assertIn("could not run", report.results["bad"].stderr)
         self.assertNotIn("bad", Engine(self.root).state)
 
+    def test_missing_input_fails_target_not_build(self):
+        config = """
+[[target]]
+name = "a"
+cmd = ["true"]
+inputs = ["nope.txt"]
+outputs = ["build/a.txt"]
+
+[[target]]
+name = "down"
+cmd = ["true"]
+deps = ["a"]
+outputs = ["build/down.txt"]
+
+[[target]]
+name = "free"
+cmd = ["python3", "-c", "open('build/free.txt','w').write('ok')"]
+outputs = ["build/free.txt"]
+"""
+        engine = self.engine(config)
+        report = engine.build(keep_going=True)
+        self.assertFalse(report.ok)
+        self.assertEqual(report.names("failed"), ["a"])
+        self.assertEqual(report.names("blocked"), ["down"])
+        self.assertEqual(report.names("built"), ["free"])
+        self.assertIn("does not exist", report.results["a"].stderr)
+
     def test_cycle_is_reported_with_path(self):
         config = """
 [[target]]

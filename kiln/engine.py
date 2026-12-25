@@ -483,7 +483,20 @@ class Engine:
                             continue
                         pending.discard(name)
                         progressed = True
-                        comps = self.components(target)
+                        try:
+                            comps = self.components(target)
+                        except KilnError as exc:
+                            # A missing input or an empty glob is this
+                            # target failing, with dependents blocked.
+                            # Letting it escape would crash the whole
+                            # build and lose the report for targets
+                            # that already finished.
+                            results[name] = TargetResult(
+                                name, "failed", reasons=[str(exc)],
+                                stderr=str(exc),
+                            )
+                            failed = True
+                            continue
                         reasons = self.dirty_reasons(target, comps)
                         if not reasons:
                             results[name] = TargetResult(name, "skipped")
